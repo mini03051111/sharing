@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IDE → CI/CD 安全檢查互動 Demo</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --text: #18212f;
+      --muted: #667085;
+      --line: #d9e0ea;
+      --code: #111827;
+      --code-text: #e5e7eb;
+      --warn-bg: #fff7d6;
+      --warn-border: #f2c94c;
+      --danger-bg: #fff0f0;
+      --danger-border: #e25b5b;
+      --success-bg: #edf9f0;
+      --success-border: #53a66f;
+      --accent: #315efb;
+      --accent-soft: #edf2ff;
+      --shadow: 0 14px 36px rgba(20, 34, 66, 0.10);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at top left, #ffffff 0, #f6f8fc 42%, #eef2f8 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .wrap {
+      width: min(1180px, calc(100% - 36px));
+      margin: 0 auto;
+      padding: 34px 0 48px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: flex-start;
+      margin-bottom: 24px;
+    }
+
+    .title-group h1 {
+      margin: 0 0 8px;
+      font-size: clamp(30px, 4vw, 48px);
+      line-height: 1.08;
+      letter-spacing: -0.04em;
+    }
+
+    .title-group p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 760px;
+      line-height: 1.7;
+      font-size: 16px;
+    }
+
+    .badge {
+      flex: 0 0 auto;
+      background: var(--accent-soft);
+      border: 1px solid #cbd6ff;
+      color: #2448c7;
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 0.85fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .panel-head strong {
+      font-size: 15px;
+    }
+
+    .panel-head span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .code-area {
+      background: var(--code);
+      color: var(--code-text);
+      padding: 22px;
+      min-height: 330px;
+      position: relative;
+    }
+
+    pre {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .code-line {
+      display: block;
+      padding: 1px 8px;
+      border-radius: 6px;
+      transition: background .25s ease, color .25s ease;
+    }
+
+    .code-line.hot {
+      background: rgba(255, 202, 58, 0.18);
+      outline: 1px solid rgba(255, 202, 58, 0.34);
+    }
+
+    .advisory {
+      margin: 16px 18px 0;
+      padding: 14px 15px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: 12px;
+      line-height: 1.55;
+    }
+
+    .advisory strong { display: block; margin-bottom: 4px; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 18px;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 11px;
+      padding: 12px 16px;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform .15s ease, opacity .15s ease, box-shadow .15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(36, 72, 199, .13);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: .45;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: #edf1f7;
+      color: #243047;
+    }
+
+    .btn-success {
+      background: #267a45;
+      color: #fff;
+    }
+
+    .status-card {
+      margin: 18px;
+      padding: 16px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: #fafbfc;
+      min-height: 86px;
+      line-height: 1.6;
+    }
+
+    .status-card.success {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+    }
+
+    .status-card.danger {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+    }
+
+    .status-card.warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .concept-card {
+      transition: background .25s ease, border-color .25s ease, transform .25s ease, box-shadow .25s ease;
+    }
+
+    .concept-card.warn {
+      transform: translateX(3px);
+      box-shadow: 0 8px 20px rgba(233, 185, 73, 0.14);
+    }
+
+    .pipeline {
+      margin-top: 20px;
+    }
+
+    .pipeline-body {
+      padding: 18px;
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 34px 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid #edf0f4;
+    }
+
+    .step:last-child { border-bottom: 0; }
+
+    .dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #e7ebf1;
+      color: #6b7280;
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .step.running .dot {
+      background: #eaf0ff;
+      color: var(--accent);
+      animation: pulse 0.9s infinite alternate;
+    }
+
+    .step.pass .dot {
+      background: #e8f6ec;
+      color: #23824b;
+    }
+
+    .step.fail .dot {
+      background: #ffe8e8;
+      color: #c63e3e;
+    }
+
+    .step-title {
+      font-weight: 800;
+    }
+
+    .step small {
+      display: block;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .result {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .step.pass .result { color: #23824b; }
+    .step.fail .result { color: #c63e3e; }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+
+    .security-boxes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 0 18px 18px;
+    }
+
+    .security-box {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      background: #fbfcfe;
+      min-height: 124px;
+    }
+
+    .security-box h3 {
+      margin: 0 0 8px;
+      font-size: 15px;
+    }
+
+    .security-box p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 14px;
+    }
+
+    .security-box.fail {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+    }
+
+    .security-box.pass {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+    }
+
+    .takeaway {
+      margin-top: 20px;
+      background: #101828;
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .takeaway p {
+      margin: 0;
+      font-size: clamp(18px, 2.3vw, 26px);
+      line-height: 1.5;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .takeaway small {
+      display: block;
+      margin-top: 8px;
+      color: #aeb8ca;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .legend {
+      margin-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(255,255,255,.75);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 7px 10px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .swatch.warn { background: #e9b949; }
+    .swatch.danger { background: #d84a4a; }
+    .swatch.success { background: #318b55; }
+
+    @media (max-width: 860px) {
+      header {
+        flex-direction: column;
+      }
+
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .security-boxes {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="title-group">
+        <h1>安全檢查放哪裡，差很多</h1>
+        <p>
+          用一個 90 秒 Demo 看懂：IDE 階段以 Advisory 提醒為主；
+          到 CI/CD 上線前，安全檢查變成 Enforcement，沒通過就不能 Deploy。
+        </p>
+      </div>
+      <div class="badge">Day 4｜Security Demo</div>
+    </header>
+
+    <section class="main-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <strong>IDE｜開發階段</strong>
+          <span>Advisory：先提醒，不立刻打斷</span>
+        </div>
+
+        <div class="code-area">
+          <pre id="codeBlock"><span class="code-line">const app = createMemberLookup();</span>
+<span class="code-line hot" id="secretLine">const API_KEY = "demo-secret-key-123";</span>
+<span class="code-line"></span>
+<span class="code-line">app.onSearch(async (memberId) =&gt; {</span>
+<span class="code-line">  const data = await fetchMember(memberId, API_KEY);</span>
+<span class="code-line">  renderMember(data);</span>
+<span class="code-line">});</span>
+<span class="code-line"></span>
+<span class="code-line" id="dependencyLine">// 使用 third-party-member-utils v1.2</span></pre>
+        </div>
+
+        <div class="advisory" id="advisoryBox">
+          <strong>⚠ Security Advisory</strong>
+          偵測到 API Key 直接放在前端程式碼中。建議移到 Server-side 環境變數。
+          <br />
+          <b>但目前仍可 Run。</b>
+        </div>
+
+        <div class="controls">
+          <button class="btn-secondary" id="runBtn">▶ Run App</button>
+          <button class="btn-primary" id="deployBtn">Deploy → CI/CD</button>
+          <button class="btn-success hidden" id="fixBtn">✨ Fix with AI</button>
+          <button class="btn-secondary hidden" id="resetBtn">↺ Reset Demo</button>
+        </div>
+
+        <div class="status-card" id="appStatus">
+          尚未執行。先按 <b>Run App</b>，看「功能能跑」和「安全」是不是同一件事。
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <strong>概念提示</strong>
+          <span>你現在要觀察的是「控制強度」</span>
+        </div>
+
+        <div class="status-card warn concept-card" id="conceptIde">
+          <b>① IDE Advisory</b><br />
+          發現風險 → 先提醒 → 仍可繼續探索與修改。
+        </div>
+
+        <div class="status-card concept-card" id="conceptCicd">
+          <b>② CI/CD Enforcement</b><br />
+          真正要上線時 → 用明確規則檢查 → 沒過就不能 Deploy。
+        </div>
+
+        <div class="status-card concept-card" id="conceptFix">
+          <b>③ Fix → Pass → Deploy</b><br />
+          修正問題後重新檢查 → 全部通過 → 才能正式部署。
+        </div>
+      </div>
+    </section>
+
+    <section class="panel pipeline">
+      <div class="panel-head">
+        <strong>CI/CD Pipeline｜上線前自動化品管</strong>
+        <span>Continuous Integration / Continuous Delivery</span>
+      </div>
+
+      <div class="pipeline-body" id="pipelineBody">
+        <div class="step" data-step="build">
+          <div class="dot">1</div>
+          <div>
+            <div class="step-title">Build</div>
+            <small>先確認程式可以被正常建立</small>
+          </div>
+          <div class="result">Waiting</div>
+        </div>
+
+        <div class="step" data-step="test">
+          <div class="dot">2</div>
+          <div>
+            <div class="step-title">Test</div>
+            <small>確認主要功能是否正常</small>
+          </div>
+          <div class="result">Waiting</div>
+        </div>
+
+        <div class="step" data-step="sast">
+          <div class="dot">3</div>
+          <div>
+            <div class="step-title">SAST</div>
+            <small>檢查自己寫的程式碼是否有安全問題</small>
+          </div>
+          <div class="result">Waiting</div>
+        </div>
+
+        <div class="step" data-step="sca">
+          <div class="dot">4</div>
+          <div>
+            <div class="step-title">SCA</div>
+            <small>檢查引用進來的第三方套件是否有已知漏洞</small>
+          </div>
+          <div class="result">Waiting</div>
+        </div>
+
+        <div class="step" data-step="deploy">
+          <div class="dot">5</div>
+          <div>
+            <div class="step-title">Deploy</div>
+            <small>只有前面全部通過，才允許正式部署</small>
+          </div>
+          <div class="result">Waiting</div>
+        </div>
+      </div>
+
+      <div class="security-boxes hidden" id="securityBoxes">
+        <div class="security-box" id="sastBox">
+          <h3>SAST</h3>
+          <p id="sastText"></p>
+        </div>
+        <div class="security-box" id="scaBox">
+          <h3>SCA</h3>
+          <p id="scaText"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="takeaway">
+      <p id="takeawayText">可以試錯的地方保留速度；不能出錯的地方，一定設置閘門。</p>
+      <small>IDE 提早 Feedback，CI/CD 負責 Enforcement。</small>
+    </section>
+
+    <div class="legend">
+      <span><i class="swatch warn"></i> Advisory：提醒</span>
+      <span><i class="swatch danger"></i> Enforcement：阻擋</span>
+      <span><i class="swatch success"></i> 通過後才部署</span>
+    </div>
+  </main>
+
+  <script>
+    const runBtn = document.getElementById("runBtn");
+    const deployBtn = document.getElementById("deployBtn");
+    const fixBtn = document.getElementById("fixBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const appStatus = document.getElementById("appStatus");
+    const advisoryBox = document.getElementById("advisoryBox");
+    const securityBoxes = document.getElementById("securityBoxes");
+    const sastBox = document.getElementById("sastBox");
+    const scaBox = document.getElementById("scaBox");
+    const sastText = document.getElementById("sastText");
+    const scaText = document.getElementById("scaText");
+    const secretLine = document.getElementById("secretLine");
+    const dependencyLine = document.getElementById("dependencyLine");
+    const conceptIde = document.getElementById("conceptIde");
+    const conceptCicd = document.getElementById("conceptCicd");
+    const conceptFix = document.getElementById("conceptFix");
+
+    function setConceptStage(stage) {
+      [conceptIde, conceptCicd, conceptFix].forEach(card => {
+        card.classList.remove("warn");
+      });
+
+      if (stage === "ide") conceptIde.classList.add("warn");
+      if (stage === "cicd") conceptCicd.classList.add("warn");
+      if (stage === "fix") conceptFix.classList.add("warn");
+    }
+
+    let fixed = false;
+    let runningPipeline = false;
+
+    const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+    setConceptStage("ide");
+
+    function setStep(name, state, label) {
+      const step = document.querySelector(`[data-step="${name}"]`);
+      step.classList.remove("running", "pass", "fail");
+
+      if (state) step.classList.add(state);
+
+      const dot = step.querySelector(".dot");
+      const result = step.querySelector(".result");
+
+      if (state === "running") {
+        dot.textContent = "…";
+      } else if (state === "pass") {
+        dot.textContent = "✓";
+      } else if (state === "fail") {
+        dot.textContent = "×";
+      } else {
+        const numbers = { build: "1", test: "2", sast: "3", sca: "4", deploy: "5" };
+        dot.textContent = numbers[name];
+      }
+
+      result.textContent = label || "Waiting";
+    }
+
+    function resetPipeline() {
+      ["build", "test", "sast", "sca", "deploy"].forEach(name => setStep(name, "", "Waiting"));
+      securityBoxes.classList.add("hidden");
+      sastBox.className = "security-box";
+      scaBox.className = "security-box";
+    }
+
+    runBtn.addEventListener("click", async () => {
+      appStatus.className = "status-card";
+      appStatus.innerHTML = "正在執行會員查詢功能…";
+      runBtn.disabled = true;
+      await wait(650);
+
+      appStatus.className = "status-card success";
+      appStatus.innerHTML = "✅ <b>功能正常執行</b><br>會員資料查詢成功。<br><br>但注意：<b>能跑，不代表安全。</b>";
+      runBtn.disabled = false;
+    });
+
+    deployBtn.addEventListener("click", () => runPipeline());
+
+    fixBtn.addEventListener("click", async () => {
+      fixBtn.disabled = true;
+      setConceptStage("fix");
+
+      appStatus.className = "status-card";
+      appStatus.innerHTML = "✨ AI 正在修正安全問題…";
+      await wait(700);
+
+      fixed = true;
+
+      secretLine.textContent = 'const API_KEY = getServerEnv("MEMBER_API_KEY");';
+      secretLine.classList.remove("hot");
+      dependencyLine.textContent = "// third-party-member-utils 已更新至安全版本 v2.4";
+
+      advisoryBox.className = "advisory";
+      advisoryBox.style.background = "var(--success-bg)";
+      advisoryBox.style.borderColor = "var(--success-border)";
+      advisoryBox.innerHTML = "<strong>✓ Advisory Resolved</strong>API Key 已移到 Server-side；第三方套件也已更新。";
+
+      appStatus.className = "status-card success";
+      appStatus.innerHTML = "✅ 安全問題已修正。現在重新跑一次 CI/CD。";
+
+      await wait(650);
+      fixBtn.classList.add("hidden");
+      resetBtn.classList.remove("hidden");
+      await runPipeline();
+      fixBtn.disabled = false;
+    });
+
+    resetBtn.addEventListener("click", () => {
+      fixed = false;
+      runningPipeline = false;
+
+      secretLine.textContent = 'const API_KEY = "demo-secret-key-123";';
+      secretLine.classList.add("hot");
+      dependencyLine.textContent = "// 使用 third-party-member-utils v1.2";
+
+      advisoryBox.removeAttribute("style");
+      advisoryBox.innerHTML = `
+        <strong>⚠ Security Advisory</strong>
+        偵測到 API Key 直接放在前端程式碼中。建議移到 Server-side 環境變數。
+        <br />
+        <b>但目前仍可 Run。</b>
+      `;
+
+      appStatus.className = "status-card";
+      appStatus.innerHTML = '尚未執行。先按 <b>Run App</b>，看「功能能跑」和「安全」是不是同一件事。';
+
+      fixBtn.classList.add("hidden");
+      resetBtn.classList.add("hidden");
+      deployBtn.disabled = false;
+      runBtn.disabled = false;
+      setConceptStage("ide");
+      resetPipeline();
+    });
+
+    async function runPipeline() {
+      if (runningPipeline) return;
+      runningPipeline = true;
+
+      setConceptStage(fixed ? "fix" : "cicd");
+      deployBtn.disabled = true;
+      runBtn.disabled = true;
+      resetPipeline();
+
+      const passStep = async (name, delay = 650) => {
+        setStep(name, "running", "Checking…");
+        await wait(delay);
+        setStep(name, "pass", "Passed");
+      };
+
+      await passStep("build");
+      await passStep("test");
+
+      setStep("sast", "running", "Scanning…");
+      await wait(850);
+
+      if (!fixed) {
+        setStep("sast", "fail", "Failed");
+        setStep("sca", "running", "Scanning…");
+        await wait(850);
+        setStep("sca", "fail", "Failed");
+        setStep("deploy", "fail", "Blocked");
+
+        securityBoxes.classList.remove("hidden");
+
+        sastBox.className = "security-box fail";
+        sastText.innerHTML = "❌ 偵測到 API Key 直接寫在前端程式碼中。<br><b>這是自己寫的 Code 問題，所以由 SAST 抓到。</b>";
+
+        scaBox.className = "security-box fail";
+        scaText.innerHTML = "❌ 偵測到 third-party-member-utils v1.2 有已知漏洞。<br><b>這是引用進來的第三方套件問題，所以由 SCA 抓到。</b>";
+
+        appStatus.className = "status-card danger";
+        appStatus.innerHTML = "⛔ <b>Deployment Blocked</b><br>功能雖然能跑，但安全檢查沒通過，所以不能正式上線。";
+
+        fixBtn.classList.remove("hidden");
+        resetBtn.classList.remove("hidden");
+      } else {
+        setStep("sast", "pass", "Passed");
+        await wait(450);
+
+        setStep("sca", "running", "Scanning…");
+        await wait(700);
+        setStep("sca", "pass", "Passed");
+
+        setStep("deploy", "running", "Deploying…");
+        await wait(800);
+        setStep("deploy", "pass", "Deployed");
+
+        securityBoxes.classList.remove("hidden");
+
+        sastBox.className = "security-box pass";
+        sastText.innerHTML = "✅ 自己寫的程式碼未發現阻擋部署的安全問題。";
+
+        scaBox.className = "security-box pass";
+        scaText.innerHTML = "✅ 第三方套件版本已更新，未發現已知阻擋項目。";
+
+        appStatus.className = "status-card success";
+        appStatus.innerHTML = "🚀 <b>Deployment Successful</b><br>安全檢查全部通過，現在才允許正式部署。";
+      }
+
+      runningPipeline = false;
+      runBtn.disabled = false;
+      deployBtn.disabled = fixed ? false : false;
+    }
+  </script>
+</body>
+</html>
